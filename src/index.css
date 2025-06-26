@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom styles for chat messages */
+.chat-message {
+  @apply p-4 rounded-lg;
+}
+
+.bot-message {
+  @apply bg-blue-50 border border-blue-200;
+}
+
+.user-message {
+  @apply bg-green-50 border border-green-200 ml-8;
+}
+
+/* Typing indicator */
+.typing-indicator {
+  @apply flex items-center space-x-1 text-gray-500;
+}
+
+.typing-dot {
+  @apply w-2 h-2 bg-gray-400 rounded-full animate-pulse;
+} 
