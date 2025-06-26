@@ -8,12 +8,12 @@ import { ChatSidebar } from './ChatSidebar';
 import { Message, FileInfo, ChatSession, ProgressState, FailedFile } from '../types';
 
 interface BotShieldChatbotProps {
-  // API endpoints
-  chatApiEndpoint: string;
-  list_filesApiEndpoint: string;
-  upload_filesApiEndpoint: string;
-  delete_fileApiEndpoint: string;
-  progressApiEndpoint: string;
+  // API endpoints (optional)
+  chatApiEndpoint?: string;
+  list_filesApiEndpoint?: string;
+  upload_filesApiEndpoint?: string;
+  delete_fileApiEndpoint?: string;
+  progressApiEndpoint?: string;
 
   // Customization
   botName?: string;
@@ -23,6 +23,14 @@ interface BotShieldChatbotProps {
   initialQuestion?: string;
   // Add color theme props later
 }
+
+const getDefaultApiBaseUrl = () => {
+  if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+    return 'http://localhost:5005';
+  }
+  // For production, use same host (customize as needed)
+  return `${window.location.protocol}//${window.location.hostname}${window.location.port ? ':' + window.location.port : ''}`;
+};
 
 export const BotShieldChatbot: React.FC<BotShieldChatbotProps> = ({
   chatApiEndpoint,
@@ -34,7 +42,17 @@ export const BotShieldChatbot: React.FC<BotShieldChatbotProps> = ({
   botSubtitle = "Ask questions about your documents",
   emptyChatMessage = "Start a conversation by asking a question about your documents.",
   emptyChatTitle = "No messages yet",
+  initialQuestion,
 }) => {
+  const apiBaseUrl = getDefaultApiBaseUrl();
+
+  // Use provided endpoint or fallback to default
+  const chatApi = chatApiEndpoint || `${apiBaseUrl}/chat`;
+  const listFilesApi = list_filesApiEndpoint || `${apiBaseUrl}/list_files`;
+  const uploadFilesApi = upload_filesApiEndpoint || `${apiBaseUrl}/upload`;
+  const deleteFileApi = delete_fileApiEndpoint || `${apiBaseUrl}/delete_file`;
+  const progressApi = progressApiEndpoint || `${apiBaseUrl}/progress`;
+
   const [chats, setChats] = useState<ChatSession[]>([]);
   const [currentChatId, setCurrentChatId] = useState<string>('');
   const [inputValue, setInputValue] = useState('');
@@ -108,7 +126,7 @@ export const BotShieldChatbot: React.FC<BotShieldChatbotProps> = ({
   useEffect(() => {
     const pollProgress = async () => {
       try {
-        const response = await fetch(progressApiEndpoint);
+        const response = await fetch(progressApi);
         const data = await response.json();
         setProgress(data);
         setFailedFiles(data.failed_files || []);
@@ -120,12 +138,12 @@ export const BotShieldChatbot: React.FC<BotShieldChatbotProps> = ({
     pollProgress();
     const interval = setInterval(pollProgress, 2000); 
     return () => clearInterval(interval);
-  }, [progressApiEndpoint]);
+  }, [progressApi]);
 
   // Fetch all uploaded files on mount
   const fetchFiles = async () => {
     try {
-      const res = await fetch(list_filesApiEndpoint);
+      const res = await fetch(listFilesApi);
       if (res.ok) {
         const files = await res.json();
         setUploadedFiles(files.map((file: any) => ({
@@ -140,7 +158,7 @@ export const BotShieldChatbot: React.FC<BotShieldChatbotProps> = ({
 
   useEffect(() => {
     fetchFiles();
-  }, [list_filesApiEndpoint]);
+  }, [listFilesApi]);
 
 
   const handleNewChat = () => {
@@ -202,7 +220,7 @@ export const BotShieldChatbot: React.FC<BotShieldChatbotProps> = ({
     setIsTyping(true);
 
     try {
-      const response = await fetch(chatApiEndpoint, {
+      const response = await fetch(chatApi, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: inputValue }),
@@ -251,7 +269,7 @@ export const BotShieldChatbot: React.FC<BotShieldChatbotProps> = ({
       const formData = new FormData();
       formData.append('file', file);
       try {
-        const res = await fetch(upload_filesApiEndpoint, {
+        const res = await fetch(uploadFilesApi, {
           method: 'POST',
           body: formData,
         });
@@ -273,7 +291,7 @@ export const BotShieldChatbot: React.FC<BotShieldChatbotProps> = ({
 
   const handleFileDelete = async (fileName: string) => {
     try {
-      const res = await fetch(`${delete_fileApiEndpoint}?file_name=${encodeURIComponent(fileName)}`, {
+      const res = await fetch(`${deleteFileApi}?file_name=${encodeURIComponent(fileName)}`, {
         method: 'DELETE',
       });
       if (res.ok) {
