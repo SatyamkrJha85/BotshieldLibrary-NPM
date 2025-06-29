@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Upload, X } from 'lucide-react';
+import { Upload, X, Loader2 } from 'lucide-react';
 
 interface FileUploadProps {
   onUpload: (files: File[]) => void;
@@ -11,6 +11,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onUpload }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [driveLink, setDriveLink] = useState('');
   const [importing, setImporting] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -85,6 +86,7 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onUpload }) => {
 
   const handleImport = async () => {
     setImporting(true);
+    setProgress(0);
     try {
       const res = await fetch('http://localhost:5005/import_public_drive', {
         method: 'POST',
@@ -93,13 +95,16 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onUpload }) => {
       });
       const data = await res.json();
       if (res.ok) {
+        setProgress(100);
+        setTimeout(() => setProgress(null), 1000);
         alert('File imported: ' + data.filename);
         setDriveLink('');
-        // Optionally refresh file list in parent
       } else {
+        setProgress(null);
         alert(data.error || 'Failed to import file');
       }
     } catch (e) {
+      setProgress(null);
       alert('Failed to import file');
     }
     setImporting(false);
@@ -107,21 +112,42 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onUpload }) => {
 
   return (
     <div className="space-y-4">
-      <div className="space-y-2">
+      <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-2 max-w-xl mx-auto">
+        <label htmlFor="gdrive-link" className="block text-sm font-medium text-gray-700 mb-1">
+          Add Google Drive Link
+        </label>
         <input
+          id="gdrive-link"
           type="text"
           value={driveLink}
           onChange={e => setDriveLink(e.target.value)}
-          placeholder="Paste public Google Drive file link here"
-          className="w-full px-3 py-2 border rounded"
+          placeholder="Paste public Google Drive file link here (no folders, only single file)"
+          className="w-full px-3 py-2 border border-gray-300 rounded mb-2 focus:outline-none focus:ring-2 focus:ring-green-200"
+          disabled={importing}
         />
+        <p className="text-xs text-gray-500 mb-3">Only single public file links are supported. Folders are not supported.</p>
         <button
           onClick={handleImport}
           disabled={!driveLink || importing}
-          className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+          className="w-full px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 flex items-center justify-center font-medium transition-colors disabled:opacity-60"
         >
-          {importing ? 'Importing...' : 'Import from Link'}
+          {importing ? (
+            <>
+              <Loader2 className="animate-spin mr-2 h-4 w-4" />
+              <span>Uploading...</span>
+            </>
+          ) : (
+            'Import from Link'
+          )}
         </button>
+        {progress !== null && (
+          <div className="w-full bg-green-100 rounded h-2 mt-3 overflow-hidden">
+            <div
+              className="bg-green-500 h-2 rounded transition-all duration-300"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        )}
       </div>
       <div
         className={`file-upload-area ${isDragOver ? 'border-primary-400 bg-primary-50' : ''}`}
