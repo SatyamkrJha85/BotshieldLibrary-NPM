@@ -9,6 +9,8 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onUpload }) => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [driveLink, setDriveLink] = useState('');
+  const [importing, setImporting] = useState(false);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -81,8 +83,46 @@ export const FileUpload: React.FC<FileUploadProps> = ({ onUpload }) => {
     return '📎';
   };
 
+  const handleImport = async () => {
+    setImporting(true);
+    try {
+      const res = await fetch('http://localhost:5005/import_public_drive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ link: driveLink }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert('File imported: ' + data.filename);
+        setDriveLink('');
+        // Optionally refresh file list in parent
+      } else {
+        alert(data.error || 'Failed to import file');
+      }
+    } catch (e) {
+      alert('Failed to import file');
+    }
+    setImporting(false);
+  };
+
   return (
     <div className="space-y-4">
+      <div className="space-y-2">
+        <input
+          type="text"
+          value={driveLink}
+          onChange={e => setDriveLink(e.target.value)}
+          placeholder="Paste public Google Drive file link here"
+          className="w-full px-3 py-2 border rounded"
+        />
+        <button
+          onClick={handleImport}
+          disabled={!driveLink || importing}
+          className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
+        >
+          {importing ? 'Importing...' : 'Import from Link'}
+        </button>
+      </div>
       <div
         className={`file-upload-area ${isDragOver ? 'border-primary-400 bg-primary-50' : ''}`}
         onDragOver={handleDragOver}

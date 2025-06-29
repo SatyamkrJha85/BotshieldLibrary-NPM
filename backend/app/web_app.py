@@ -18,6 +18,8 @@ import concurrent.futures
 import re
 from vector_store.base import Document
 from flask_cors import CORS
+import requests
+from typing import Optional
 
 app = Flask(__name__)
 CORS(app)
@@ -608,6 +610,48 @@ def stream_chat():
     except Exception as e:
         logger.error(f"Error in stream_chat: {e}", exc_info=True)
         return Response(f'data: {{"error": "{str(e)}"}}\n\n', mimetype='text/event-stream')
+
+# --- Helper: Extract Google Drive file ID from link ---
+def extract_drive_file_id(link: str) -> Optional[str]:
+    match = re.search(r'/d/([\w-]{25,})', link) or re.search(r'id=([\w-]{25,})', link)
+    return match.group(1) if match else None
+
+@app.route('/import_public_drive', methods=['POST'])
+def import_public_drive():
+    """
+    Import a file from a public Google Drive link. No OAuth required.
+    """
+    data = request.json
+    link = data.get('link')
+    if not link:
+        return jsonify({'error': 'No link provided'}), 400
+
+    file_id = extract_drive_file_id(link)
+    if not file_id:
+        return jsonify({'error': 'Invalid Google Drive link'}), 400
+
+    public_url = f'https://drive.google.com/uc?export=download&id={file_id}'
+    try:
+        r = requests.get(public_url, stream=True, timeout=10)
+        if r.status_code == 200 and 'text/html' not in r.headers.get('Content-Type', ''):
+            # Try to get filename from headers
+            content_disp = r.headers.get('Content-Disposition', '')
+            match = re.search(r'filename="?([^";]+)"?', content_disp)
+            file_name = match.group(1) if match else f'{file_id}.file'
+            pdf_dir = Path('data/pdfs')
+            pdf_dir.mkdir(parents=True, exist_ok=True)
+            file_path = pdf_dir / file_name
+            with open(file_path, 'wb') as f:
+                for chunk in r.iter_content(chunk_size=8192):
+                    f.write(chunk)
+            # Optionally trigger processing here
+            if 'process_new_documents_async' in globals():
+                process_new_documents_async()
+            return jsonify({'message': 'File imported', 'filename': file_name})
+        else:
+            return jsonify({'error': 'File not found or not public'}), 400
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
     # Argument parser for port
